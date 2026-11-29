@@ -158,6 +158,28 @@
         .reports-due-actions { display:flex; gap:7px; flex-wrap:wrap; margin-top:9px; }
         @media(max-width:520px) { .reports-due-actions .btn { flex:1; } }
 
+        /* Compact, emphasized Reports filters and due-focused report summary. */
+        .report-filter-card { padding:12px; }
+        .report-filter-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:8px; }
+        .report-filter-grid .form-group { margin:0; min-width:0; }
+        .report-filter-grid label { font-size:11px; margin-bottom:4px; }
+        .report-filter-grid select, .report-filter-grid input { min-width:0; padding:8px 9px; font-size:12px; }
+        .report-period-select { border:1.5px solid #2563eb !important; background:#eff6ff !important; color:#1d4ed8 !important; font-weight:750 !important; }
+        body.dark-mode .report-period-select { background:#142b4a !important; color:#bfdbfe !important; border-color:#60a5fa !important; }
+        .report-due-inline-card { border-color:#f3c5c5; }
+        .report-due-inline-list { display:grid; gap:7px; }
+        .report-due-inline-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 10px; border:1px solid var(--border); border-radius:10px; background:var(--bg-card); }
+        .report-due-inline-name { font-size:13px; font-weight:700; }
+        .report-due-inline-meta { font-size:11px; color:var(--muted); margin-top:2px; overflow-wrap:anywhere; }
+        .report-due-inline-amount { color:var(--danger); font-size:13px; font-weight:800; white-space:nowrap; }
+        @media(max-width:600px) {
+            .report-filter-card { padding:10px; }
+            .report-filter-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+            .report-filter-grid .form-group { margin-bottom:0; }
+            #report-period-caption { font-size:10px; line-height:1.4; }
+            .report-due-inline-row { padding:8px; }
+        }
+
         /* Selected test chips with one-tap remove */
         #selected-tests-summary { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
         #selected-tests-summary .selected-test-chip { display:inline-flex; align-items:center; gap:7px; padding:6px 9px; border:1px solid #bae6fd; border-radius:999px; background:#eff8ff; color:#075985; font-size:12px; font-weight:650; }
@@ -1006,14 +1028,14 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             <!-- REPORTS VIEW -->
             <section id="view-reports" class="app-view hidden">
                 <h2 style="font-size: 18px; margin-bottom: 16px;">Financial & Collection Reports</h2>
-                <div class="card">
-                    <h3 style="font-size: 15px; margin-bottom: 12px;">Report Filters</h3>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px;">
+                <div class="card report-filter-card">
+                    <h3 style="font-size: 14px; margin-bottom: 9px;">Report Filters</h3>
+                    <div class="report-filter-grid">
                         <div class="form-group">
                             <label for="report-period-mode">Report Period</label>
-                            <select id="report-period-mode" onchange="reportPeriodModeChanged()">
+                            <select id="report-period-mode" class="report-period-select" onchange="reportPeriodModeChanged()">
                                 <option value="day">Today</option>
-                                <option value="month">Entire Month</option>
+                                <option value="month" selected>Entire Month</option>
                                 <option value="year">Entire Year</option>
                                 <option value="custom">Custom Date Range</option>
                             </select>
@@ -1087,26 +1109,13 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                     </div>
                 </div>
 
-                <div class="card" style="margin-top: 16px;">
-                    <h3 style="font-size: 15px; margin-bottom: 12px;">Patient-wise Report Details</h3>
-                    <div id="report-record-count" class="text-sm text-muted" style="margin-bottom:10px;">0 records</div>
-                    <div class="table-container">
-                        <table style="min-width: 760px;">
-                            <thead>
-                                <tr>
-                                    <th>Date</th>
-                                    <th>Patient</th>
-                                    <th>Laboratory</th>
-                                    <th>Tests</th>
-                                    <th class="text-right">Total</th>
-                                    <th class="text-right">Received</th>
-                                    <th class="text-right">Due</th>
-                                </tr>
-                            </thead>
-                            <tbody id="report-records-tbody">
-                                <tr><td colspan="7" class="text-center text-muted">No records for this period.</td></tr>
-                            </tbody>
-                        </table>
+                <div class="card report-due-inline-card" style="margin-top: 12px;">
+                    <div class="flex justify-between items-center" style="gap:10px;margin-bottom:8px;">
+                        <h3 style="font-size: 14px; margin:0;">Patients with Outstanding Dues</h3>
+                        <span id="report-due-patient-count" class="badge">0 patients</span>
+                    </div>
+                    <div id="report-due-patients-inline" class="report-due-inline-list">
+                        <p class="text-sm text-muted" style="margin:0;">No outstanding dues for this period.</p>
                     </div>
                 </div>
             </section>
@@ -2172,16 +2181,21 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             const phoneInput = document.getElementById('field-phone');
             const box = document.getElementById('repeat-patient-suggestions');
             if (!phoneInput || !box) return;
-            const digits = normalizePatientPhone(phoneInput.value);
+            const typedDigits = String(phoneInput.value || '').replace(/\D/g, '');
+            const partialDigits = typedDigits.length > 2 && typedDigits.startsWith('91') ? typedDigits.slice(2) : typedDigits;
+            const digits = normalizePatientPhone(partialDigits);
             box.innerHTML = '';
-            if (digits.length < 10 || document.getElementById('edit-record-id')?.value) {
+            if (!digits.length || document.getElementById('edit-record-id')?.value) {
                 box.classList.add('hidden');
                 return;
             }
 
-            const matches = (appData.collections || []).filter(record =>
-                record && record.status !== 'Deleted' && normalizePatientPhone(record.phone) === digits
-            ).sort((a,b) => (patientRecordYear(b) || 0) - (patientRecordYear(a) || 0)
+            // Search progressively while the user types; refine the list after every digit.
+            const matches = (appData.collections || []).filter(record => {
+                if (!record || record.status === 'Deleted') return false;
+                const savedPhone = normalizePatientPhone(record.phone);
+                return savedPhone.startsWith(digits);
+            }).sort((a,b) => (patientRecordYear(b) || 0) - (patientRecordYear(a) || 0)
                 || String(b.datetime || '').localeCompare(String(a.datetime || '')));
 
             // Keep one latest entry per patient name/gender in case a family shares a phone.
@@ -2889,13 +2903,14 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             const currentYear = String(now.getFullYear());
             const modeEl = document.getElementById('report-period-mode');
             if (!modeEl) return;
-            const mode = modeEl.value || 'day';
+            const mode = modeEl.value || 'month';
             const dayEl = document.getElementById('report-day-select');
             const monthEl = document.getElementById('report-month-select');
             const yearEl = document.getElementById('report-year-select');
             const startEl = document.getElementById('report-start-date');
             const endEl = document.getElementById('report-end-date');
             if (dayEl && !dayEl.value) dayEl.value = localToday;
+            if (!modeEl.value) modeEl.value = 'month';
             if (monthEl && !monthEl.value) monthEl.value = currentMonth;
             if (yearEl && !yearEl.value) yearEl.value = currentYear;
             if (startEl && !startEl.value) startEl.value = localToday;
@@ -2986,26 +3001,24 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             const caption = document.getElementById('report-period-caption');
             if (caption) caption.textContent = `${periodCaption}${labFilter ? ` | Laboratory: ${(appData.labs || []).find(l => String(l.id) === labFilter)?.name || 'Selected Laboratory'}` : ' | All Laboratories'}`;
 
-            const tbody = document.getElementById('report-records-tbody');
-            const countLabel = document.getElementById('report-record-count');
-            if (countLabel) countLabel.textContent = `${rows.length} ${rows.length === 1 ? 'record' : 'records'} found`;
-            if (tbody) {
-                if (!rows.length) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">No records for this period.</td></tr>';
+            const dueRows = rows.filter(record => Number(record.due || 0) > 0)
+                .sort((a,b) => Number(b.due || 0) - Number(a.due || 0));
+            const dueList = document.getElementById('report-due-patients-inline');
+            const dueCount = document.getElementById('report-due-patient-count');
+            if (dueCount) dueCount.textContent = `${dueRows.length} ${dueRows.length === 1 ? 'patient' : 'patients'}`;
+            if (dueList) {
+                if (!dueRows.length) {
+                    dueList.innerHTML = '<p class="text-sm text-muted" style="margin:0;">No outstanding dues for this period.</p>';
                 } else {
-                    tbody.innerHTML = rows.map(record => {
+                    dueList.innerHTML = dueRows.map(record => {
                         const date = reportLocalDateKey(record.datetime);
-                        const labName = (appData.labs || []).find(l => String(l.id) === String(record.labId))?.name || '—';
-                        const tests = Array.isArray(record.tests) ? record.tests.map(test => test.name || test).join(', ') : '';
-                        return `<tr>
-                            <td>${reportEscapeHtml(date)}</td>
-                            <td>${reportEscapeHtml(record.name || '—')}</td>
-                            <td>${reportEscapeHtml(labName)}</td>
-                            <td style="white-space:normal;min-width:180px;">${reportEscapeHtml(tests || '—')}</td>
-                            <td class="text-right">${money(record.total)}</td>
-                            <td class="text-right">${money(record.received)}</td>
-                            <td class="text-right">${money(record.due)}</td>
-                        </tr>`;
+                        return `<div class="report-due-inline-row">
+                            <div style="min-width:0;">
+                                <div class="report-due-inline-name">${reportEscapeHtml(record.name || 'Unnamed Patient')}</div>
+                                <div class="report-due-inline-meta">${reportEscapeHtml(record.phone || 'No phone')} · ${reportEscapeHtml(record.collectionId || record.id || '—')} · ${reportEscapeHtml(date)}</div>
+                            </div>
+                            <div class="report-due-inline-amount">${money(record.due)}</div>
+                        </div>`;
                     }).join('');
                 }
             }
