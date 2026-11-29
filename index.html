@@ -2128,22 +2128,29 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
         }
 
         function filterDoctorsList() {
-            const query = document.getElementById("field-doctor-input").value.toLowerCase();
+            const input = document.getElementById("field-doctor-input");
+            const query = String(input?.value || '').trim().toLocaleLowerCase();
             const box = document.getElementById("doctor-suggestions");
+            if (!box) return;
             box.innerHTML = "";
             if (!query) {
                 box.classList.add("hidden");
                 return;
             }
-            const matches = appData.doctors.filter(d => d.toLowerCase().includes(query));
+            const matches = (appData.doctors || []).map((name, index) => ({name, index}))
+                .filter(item => String(item.name || '').toLocaleLowerCase().includes(query));
             if (matches.length > 0) {
                 box.classList.remove("hidden");
-                matches.forEach(m => {
-                    box.innerHTML += `<div onclick="selectDoctor('${m}')" style="padding: 8px; cursor: pointer; border-bottom: 1px solid var(--border);">${m}</div>`;
-                });
+                box.innerHTML = matches.map(item => `<button type="button" onclick="selectDoctorByIndex(${item.index})" style="display:block;width:100%;text-align:left;padding:8px;cursor:pointer;border:0;border-bottom:1px solid var(--border);background:transparent;color:inherit;">${escapeHTML(item.name)}</button>`).join('');
             } else {
                 box.classList.add("hidden");
             }
+        }
+
+        function selectDoctorByIndex(index) {
+            const docName = (appData.doctors || [])[Number(index)];
+            if (docName === undefined) return;
+            selectDoctor(docName);
         }
 
         function selectDoctor(docName) {
@@ -2231,6 +2238,18 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             document.getElementById('field-gender').value = record.gender || 'Male';
             document.getElementById('field-phone').value = record.phone || document.getElementById('field-phone').value;
             document.getElementById('field-address').value = record.address || '';
+
+            // Restore only the previous laboratory and referring doctor. Tests are deliberately not carried forward.
+            const previousLabId = String(record.labId || '');
+            const labSelect = document.getElementById('field-lab');
+            if (labSelect && previousLabId && Array.from(labSelect.options).some(option => option.value === previousLabId)) {
+                labSelect.value = previousLabId;
+            }
+            selectedTestIds = new Set();
+            lastSelectedLabId = labSelect ? labSelect.value : null;
+            if (typeof handleLabChange === 'function') handleLabChange();
+            document.getElementById('field-doctor-input').value = String(record.doctor || '');
+            document.getElementById('doctor-suggestions').classList.add('hidden');
             document.getElementById('repeat-patient-suggestions').classList.add('hidden');
         }
 
@@ -2267,6 +2286,11 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                 document.getElementById("field-coll-charge").focus();
                 return;
             }
+
+            const cleanDoctorName = String(doctor || '').trim();
+            const doctorAlreadyInMasterList = (appData.doctors || []).some(name => String(name || '').trim().toLocaleLowerCase() === cleanDoctorName.toLocaleLowerCase());
+            const addedDoctorToMasterList = Boolean(cleanDoctorName && !doctorAlreadyInMasterList);
+            if (addedDoctorToMasterList) appData.doctors.push(cleanDoctorName);
 
             const record = {
                 id: document.getElementById("field-coll-id").value,
@@ -2314,8 +2338,10 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
 
             if (!saveAppData()) {
                 if (!recordId) appData.collections = appData.collections.filter(c => c.id !== record.id);
+                if (addedDoctorToMasterList) appData.doctors = appData.doctors.filter(name => String(name || '').trim().toLocaleLowerCase() !== cleanDoctorName.toLocaleLowerCase());
                 return;
             }
+            if (addedDoctorToMasterList) renderSettingsViews();
             lastSavedCollectionId = record.id;
             if (!document.getElementById('view-reports')?.classList.contains('hidden')) generateReports();
             if (!document.getElementById('reports-due-modal')?.classList.contains('hidden')) renderReportsDuePatients();
