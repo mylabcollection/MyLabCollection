@@ -1117,8 +1117,7 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                             <p id="report-preview-caption" class="text-sm text-muted" style="margin:0;">Patients matching the selected report filters</p>
                         </div>
                         <div class="flex items-center" style="gap:8px;flex-wrap:wrap;">
-                            <button type="button" class="btn btn-outline btn-sm" onclick="exportFilteredReportPDF()">Export PDF</button>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="exportFilteredReportExcel()">Export Excel</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="openReportExportOptions()">⇩ Export</button>
                         </div>
                     </div>
                     <div id="report-patient-preview" class="table-container">
@@ -1126,6 +1125,21 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                     </div>
                 </div>
             </section>
+
+            <!-- Report export format chooser: shown only after tapping Export. -->
+            <div id="report-export-options-modal" class="modal hidden" style="z-index:1200;">
+                <div class="modal-content" style="max-width:360px;padding:20px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+                        <h3 style="font-size:17px;margin:0;">Export Patient Report</h3>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="closeReportExportOptions()" aria-label="Close export options">✕</button>
+                    </div>
+                    <p class="text-sm text-muted" style="margin:0 0 14px;">Choose the file format for the currently selected report filters.</p>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <button type="button" class="btn btn-primary" onclick="closeReportExportOptions();exportFilteredReportPDF();">PDF</button>
+                        <button type="button" class="btn btn-outline" onclick="closeReportExportOptions();exportFilteredReportExcel();">Excel Sheet</button>
+                    </div>
+                </div>
+            </div>
 
             <!-- SETTINGS VIEW -->
             <section id="view-settings" class="app-view hidden">
@@ -3035,6 +3049,15 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             renderReportPatientPreview(rows, labFilter);
         }
 
+        function openReportExportOptions() {
+            const modal = document.getElementById('report-export-options-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+        function closeReportExportOptions() {
+            const modal = document.getElementById('report-export-options-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
         function renderReportPatientPreview(rows, labFilter) {
             const host = document.getElementById('report-patient-preview');
             const caption = document.getElementById('report-preview-caption');
@@ -3050,15 +3073,43 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             const showLab = !labFilter;
             const formatTestAmount = value => `₹${(Number(value) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
             const labNameFor = record => (appData.labs || []).find(lab => String(lab.id) === String(record.labId))?.name || record.labName || '—';
-            const head = `<thead><tr><th style="text-align:left;">Patient Name</th><th>Age</th><th>Gender</th>${showLab ? '<th>Laboratory</th>' : ''}<th style="text-align:right;">Test Amount</th></tr></thead>`;
+            if (!document.getElementById('report-preview-responsive-style')) {
+                const style = document.createElement('style');
+                style.id = 'report-preview-responsive-style';
+                style.textContent = `
+                    #report-patient-preview .report-preview-table{width:100%;border-collapse:collapse;table-layout:auto;}
+                    #report-patient-preview .report-preview-table th{white-space:nowrap;text-align:center;padding:10px 8px;background:#f1f5f9;color:#334155;font-size:12px;font-weight:750;}
+                    #report-patient-preview .report-preview-table th:first-child{text-align:left;}
+                    #report-patient-preview .report-preview-table td{padding:10px 8px;vertical-align:middle;}
+                    #report-patient-preview .report-preview-table td:nth-child(2),#report-patient-preview .report-preview-table td:nth-child(3){text-align:center;white-space:nowrap;}
+                    #report-patient-preview .report-preview-table td:last-child{text-align:right;font-weight:700;white-space:nowrap;}
+                    @media(max-width:600px){
+                      #report-patient-preview{overflow:visible;}
+                      #report-patient-preview .table-container{overflow:visible;}
+                      #report-patient-preview .report-preview-table,#report-patient-preview .report-preview-table tbody{display:block;width:100%;}
+                      #report-patient-preview .report-preview-table thead{display:none;}
+                      #report-patient-preview .report-preview-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px 12px;padding:12px;margin:0 0 9px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;}
+                      #report-patient-preview .report-preview-table td{display:block;padding:0;border:0;text-align:left!important;white-space:normal!important;min-width:0;}
+                      #report-patient-preview .report-preview-table td:first-child{grid-column:1/-1;font-size:14px;font-weight:750;overflow-wrap:anywhere;}
+                      #report-patient-preview .report-preview-table td:nth-child(2),#report-patient-preview .report-preview-table td:nth-child(3){font-size:12px;color:#475569;}
+                      #report-patient-preview .report-preview-table td:nth-child(2)::before{content:'Age: ';font-weight:700;color:#64748b;}
+                      #report-patient-preview .report-preview-table td:nth-child(3)::before{content:'Gender: ';font-weight:700;color:#64748b;}
+                      #report-patient-preview .report-preview-table td.report-preview-lab{grid-column:1/-1;color:#475569;font-size:12px;}
+                      #report-patient-preview .report-preview-table td.report-preview-lab::before{content:'Laboratory: ';font-weight:700;color:#64748b;}
+                      #report-patient-preview .report-preview-table td:last-child{grid-column:1/-1;text-align:left!important;font-size:13px;color:#0f766e;}
+                      #report-patient-preview .report-preview-table td:last-child::before{content:'Test Amount: ';font-weight:700;color:#64748b;}
+                    }`;
+                document.head.appendChild(style);
+            }
+            const head = `<thead><tr><th>Patient Name</th><th>Age</th><th>Gender</th>${showLab ? '<th>Laboratory</th>' : ''}<th>Test Amount</th></tr></thead>`;
             const body = rows.map(record => `<tr>
-                <td style="font-weight:650;">${reportEscapeHtml(record.name || 'Unnamed Patient')}</td>
-                <td style="text-align:center;">${reportEscapeHtml(record.age || '—')}</td>
-                <td style="text-align:center;">${reportEscapeHtml(record.gender || '—')}</td>
-                ${showLab ? `<td>${reportEscapeHtml(labNameFor(record))}</td>` : ''}
-                <td style="text-align:right;font-weight:650;white-space:nowrap;">${formatTestAmount(record.subtotal)}</td>
+                <td>${reportEscapeHtml(record.name || 'Unnamed Patient')}</td>
+                <td>${reportEscapeHtml(record.age || '—')}</td>
+                <td>${reportEscapeHtml(record.gender || '—')}</td>
+                ${showLab ? `<td class="report-preview-lab">${reportEscapeHtml(labNameFor(record))}</td>` : ''}
+                <td>${formatTestAmount(record.subtotal)}</td>
             </tr>`).join('');
-            host.innerHTML = `<table>${head}<tbody>${body}</tbody></table>`;
+            host.innerHTML = `<table class="report-preview-table">${head}<tbody>${body}</tbody></table>`;
         }
 
         function reportDateDisplay(dateKey) {
@@ -3179,7 +3230,7 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                 }
                 const labTitle = reportCurrentLabFilter ? reportLabName({labId:reportCurrentLabFilter}) : 'All Laboratories';
                 const rangeTitle = `${reportDateDisplay(reportCurrentStartDate)} to ${reportDateDisplay(reportCurrentEndDate)}`;
-                const drawPageHeader = pageIndex => {
+                const drawFirstPageHeader = () => {
                     if (brandImage) {
                         pdf.addImage(brandImage,'JPEG',margin,7,pageW-margin*2,39,undefined,'FAST');
                     } else {
@@ -3189,44 +3240,54 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                         pdf.setTextColor(18,59,115); pdf.setFontSize(21); pdf.text('Home Sample Collection',pageW/2,28,{align:'center'});
                         pdf.setTextColor(51,65,85); pdf.setFontSize(8); pdf.text('We collect your blood sample from the comfort of your home.',pageW/2,35,{align:'center'});
                     }
-                    pdf.setTextColor(15,23,42); pdf.setFont('helvetica','bold'); pdf.setFontSize(11);
-                    pdf.text('PATIENT COLLECTION REPORT',margin,54);
-                    pdf.setFont('helvetica','normal'); pdf.setFontSize(8); pdf.setTextColor(71,85,105);
-                    pdf.text(`Date: ${rangeTitle}`,margin,60);
-                    pdf.text(`Laboratory: ${labTitle}`,pageW-margin,60,{align:'right'});
-                    pdf.setDrawColor(203,213,225); pdf.line(margin,64,pageW-margin,64);
-                    pdf.setFontSize(8); pdf.setTextColor(100,116,139);
-                    pdf.text(`Page ${pageIndex+1} of ${totalPages}`,pageW-margin,pageH-5,{align:'right'});
+                    pdf.setTextColor(15,23,42); pdf.setFont('helvetica','bold'); pdf.setFontSize(14);
+                    pdf.text('PATIENT COLLECTION REPORT',margin,55);
+                    pdf.setFont('helvetica','bold'); pdf.setFontSize(10); pdf.setTextColor(51,65,85);
+                    pdf.text(`Date: ${rangeTitle}`,margin,63);
+                    pdf.text(`Laboratory: ${labTitle}`,pageW-margin,63,{align:'right'});
+                    pdf.setDrawColor(203,213,225); pdf.setLineWidth(0.35); pdf.line(margin,68,pageW-margin,68);
                 };
-                for (let pageIndex=0; pageIndex<totalPages; pageIndex++) {
-                    if (pageIndex>0) pdf.addPage();
-                    drawPageHeader(pageIndex);
-                    let y=69;
-                    pdf.setFillColor(239,246,255); pdf.setDrawColor(203,213,225);
+                const drawTableHeader = y => {
                     let x=x0;
                     columns.forEach(col => {
-                        pdf.rect(x,y,col.width,8,'FD');
-                        pdf.setFont('helvetica','bold'); pdf.setFontSize(7); pdf.setTextColor(30,64,115);
-                        pdf.text(col.title,x+2,y+5.2);
+                        pdf.setFillColor(30,64,115); pdf.setDrawColor(30,64,115);
+                        pdf.rect(x,y,col.width,9,'FD');
+                        pdf.setFont('helvetica','bold'); pdf.setFontSize(8); pdf.setTextColor(255,255,255);
+                        pdf.text(col.title,x+2,y+5.9);
                         x+=col.width;
                     });
-                    y+=8;
+                    return y+9;
+                };
+                for (let pageIndex=0; pageIndex<totalPages; pageIndex++) {
+                    if (pageIndex>0) pdf.addPage('a4','landscape');
+                    let y;
+                    if (pageIndex===0) {
+                        drawFirstPageHeader();
+                        y=73;
+                    } else {
+                        // Continuation pages intentionally omit the brand and report title.
+                        y=13;
+                    }
+                    y=drawTableHeader(y);
                     const pageRows=rows.slice(pageIndex*rowsPerPage,(pageIndex+1)*rowsPerPage);
                     pageRows.forEach((row,rowIndex) => {
-                        x=x0;
+                        let x=x0;
                         const values={...row,date:reportDateDisplay(row.date),testAmount:`Rs. ${Number(row.testAmount||0).toLocaleString('en-IN',{maximumFractionDigits:2})}`};
                         columns.forEach(col => {
-                            pdf.setDrawColor(226,232,240); pdf.setFillColor(rowIndex%2===0?255:248,rowIndex%2===0?255:250,rowIndex%2===0?255:252);
-                            pdf.rect(x,y,col.width,8,'FD');
-                            pdf.setFont('helvetica','normal'); pdf.setFontSize(7); pdf.setTextColor(30,41,59);
+                            pdf.setDrawColor(203,213,225);
+                            if (rowIndex%2===0) pdf.setFillColor(255,255,255); else pdf.setFillColor(245,248,252);
+                            pdf.rect(x,y,col.width,9,'FD');
+                            pdf.setFont('helvetica','normal'); pdf.setFontSize(8); pdf.setTextColor(30,41,59);
                             const raw=String(values[col.key] ?? '—');
                             const maxChars=Math.max(5,Math.floor(col.width*1.55));
                             const shown=raw.length>maxChars?raw.slice(0,maxChars-1)+'…':raw;
-                            pdf.text(shown,x+2,y+5.2);
+                            pdf.text(shown,x+2,y+5.9);
                             x+=col.width;
                         });
-                        y+=8;
+                        y+=9;
                     });
+                    pdf.setFont('helvetica','normal'); pdf.setFontSize(8); pdf.setTextColor(100,116,139);
+                    pdf.text(`Page ${pageIndex+1} of ${totalPages}`,pageW-margin,pageH-5,{align:'right'});
                 }
                 pdf.save(`${reportExportFileBase()}.pdf`);
             } catch (error) {
