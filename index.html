@@ -1027,10 +1027,7 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
 
             <!-- REPORTS VIEW -->
             <section id="view-reports" class="app-view hidden">
-                <div class="flex justify-between items-center" style="gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-                    <h2 style="font-size: 18px;margin:0;">Financial & Collection Reports</h2>
-                    <button type="button" class="btn btn-primary btn-sm" onclick="openReportExportModal()">⇩ Export Report</button>
-                </div>
+                <h2 style="font-size: 18px; margin-bottom: 16px;">Financial & Collection Reports</h2>
                 <div class="card report-filter-card">
                     <h3 style="font-size: 14px; margin-bottom: 9px;">Report Filters</h3>
                     <div class="report-filter-grid">
@@ -1104,46 +1101,31 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                                 <td>Total Diagnostic Tests</td>
                                 <td id="rep-test-count" class="font-bold text-right">0</td>
                             </tr>
-                            <tr onclick="openReportsDueModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openReportsDueModal();}" tabindex="0" role="button" aria-label="Open outstanding due patient list" style="cursor:pointer;">
-                                <td><span style="color:var(--primary);font-weight:650;">Total Outstanding Dues ↗</span></td>
+                            <tr onclick="document.getElementById('report-patient-preview-card').scrollIntoView({behavior:'smooth',block:'start'});" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('report-patient-preview-card').scrollIntoView({behavior:'smooth',block:'start'});}" tabindex="0" role="button" aria-label="Scroll to patient collection preview" style="cursor:pointer;">
+                                <td><span style="color:var(--primary);font-weight:650;">Total Outstanding Dues ↓</span></td>
                                 <td id="rep-due-amount" class="font-bold text-right" style="color: var(--danger);">₹0</td>
                             </tr>
                         </table>
                     </div>
                 </div>
 
-                <div class="card report-due-inline-card" style="margin-top: 12px;">
-                    <div class="flex justify-between items-center" style="gap:10px;margin-bottom:8px;">
-                        <h3 style="font-size: 14px; margin:0;">Patients with Outstanding Dues</h3>
-                        <span id="report-due-patient-count" class="badge">0 patients</span>
+                <!-- Patient collection preview and export are intentionally inside Reports, below Summary Breakdown. -->
+                <div class="card" id="report-patient-preview-card" style="margin-top:12px;scroll-margin-top:18px;">
+                    <div class="flex justify-between items-center" style="gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+                        <div style="min-width:0;">
+                            <h3 style="font-size:15px;margin:0 0 3px;">Patient Collection Preview</h3>
+                            <p id="report-preview-caption" class="text-sm text-muted" style="margin:0;">Patients matching the selected report filters</p>
+                        </div>
+                        <div class="flex items-center" style="gap:8px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline btn-sm" onclick="exportFilteredReportPDF()">Export PDF</button>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="exportFilteredReportExcel()">Export Excel</button>
+                        </div>
                     </div>
-                    <div id="report-due-patients-inline" class="report-due-inline-list">
-                        <p class="text-sm text-muted" style="margin:0;">No outstanding dues for this period.</p>
+                    <div id="report-patient-preview" class="table-container">
+                        <p class="text-sm text-muted" style="padding:10px;margin:0;">Select a report period to view patient records.</p>
                     </div>
                 </div>
             </section>
-
-            <!-- Outstanding Due Patients: opened from the Reports due summary. -->
-            <div id="reports-due-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="reports-due-title" onclick="if(event.target===this)closeReportsDueModal()">
-                <div class="modal-content">
-                    <div class="flex justify-between items-center" style="gap:12px;margin-bottom:10px;">
-                        <div>
-                            <h3 id="reports-due-title" style="font-size:17px;">Outstanding Due Patients</h3>
-                            <div id="reports-due-summary" class="text-sm text-muted">Patients with an unpaid balance</div>
-                        </div>
-                        <button type="button" class="btn btn-outline btn-sm" onclick="closeReportsDueModal()">Close ✕</button>
-                    </div>
-                    <div id="reports-due-list"></div>
-                </div>
-            </div>
-
-            <div id="reports-export-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="reports-export-title" onclick="if(event.target===this)closeReportExportModal()">
-                <div class="modal-content" style="max-width:420px;">
-                    <div class="flex justify-between items-center" style="gap:10px;margin-bottom:12px;"><h3 id="reports-export-title" style="font-size:17px;">Export Report</h3><button type="button" class="btn btn-outline btn-sm" onclick="closeReportExportModal()">Close ✕</button></div>
-                    <p class="text-sm text-muted" id="reports-export-caption" style="margin-bottom:14px;">Export records matching the selected period and laboratory.</p>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"><button type="button" class="btn btn-outline" onclick="exportFilteredReportPDF()">📄 Export PDF</button><button type="button" class="btn btn-outline" onclick="exportFilteredReportExcel()">📊 Export Excel</button></div>
-                </div>
-            </div>
 
             <!-- SETTINGS VIEW -->
             <section id="view-settings" class="app-view hidden">
@@ -2898,11 +2880,13 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             }
         }
 
-        let reportCurrentRows = [];
-        let reportCurrentPeriodCaption = '';
-        let reportCurrentLabFilter = '';
-
         /* Reports: flexible date filters with laboratory-wise totals and patient rows. */
+        let reportCurrentRows = [];
+        let reportCurrentStartDate = '';
+        let reportCurrentEndDate = '';
+        let reportCurrentLabFilter = '';
+        let reportCurrentPeriodCaption = '';
+
         function reportLocalDateKey(dateValue) {
             if (!dateValue) return '';
             // Collection datetime is stored from a datetime-local input as a local wall-clock string.
@@ -3019,9 +3003,6 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                 if (labFilter && String(record.labId) !== labFilter) return false;
                 return true;
             }).sort((a, b) => reportLocalDateKey(b.datetime).localeCompare(reportLocalDateKey(a.datetime)));
-            reportCurrentRows = rows.slice();
-            reportCurrentPeriodCaption = periodCaption;
-            reportCurrentLabFilter = labFilter;
 
             let subtotal = 0, collCharge = 0, total = 0, received = 0, due = 0, patientCount = 0, testCount = 0;
             rows.forEach(record => {
@@ -3045,117 +3026,213 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             const caption = document.getElementById('report-period-caption');
             if (caption) caption.textContent = `${periodCaption}${labFilter ? ` | Laboratory: ${(appData.labs || []).find(l => String(l.id) === labFilter)?.name || 'Selected Laboratory'}` : ' | All Laboratories'}`;
 
-            const dueRows = rows.filter(record => Number(record.due || 0) > 0)
-                .sort((a,b) => Number(b.due || 0) - Number(a.due || 0));
-            const dueList = document.getElementById('report-due-patients-inline');
-            const dueCount = document.getElementById('report-due-patient-count');
-            if (dueCount) dueCount.textContent = `${dueRows.length} ${dueRows.length === 1 ? 'patient' : 'patients'}`;
-            if (dueList) {
-                if (!dueRows.length) {
-                    dueList.innerHTML = '<p class="text-sm text-muted" style="margin:0;">No outstanding dues for this period.</p>';
-                } else {
-                    dueList.innerHTML = dueRows.map(record => {
-                        const labName = (appData.labs || []).find(l => String(l.id) === String(record.labId))?.name || record.labName || 'Unknown Lab';
-                        const demographics = `${record.age !== undefined && record.age !== null && record.age !== '' ? reportEscapeHtml(record.age) + 'Y' : 'Age N/A'} / ${reportEscapeHtml(record.gender || 'Gender N/A')}`;
-                        return `<div class="report-due-inline-row">
-                            <div style="min-width:0;">
-                                <div class="report-due-inline-name">${reportEscapeHtml(record.name || 'Unnamed Patient')} <span style="font-weight:500;color:var(--muted);font-size:11px;">(${demographics})</span></div>
-                                ${!labFilter ? `<div class="report-due-inline-meta">${reportEscapeHtml(labName)}</div>` : ''}
-                            </div>
-                            <div class="report-due-inline-amount" style="color:var(--dark);">${money(record.subtotal)} Test</div>
-                        </div>`;
-                    }).join('');
-                }
-            }
+            // Keep the exact active report filter result for the on-page preview and exports.
+            reportCurrentRows = rows.slice();
+            reportCurrentStartDate = startDate;
+            reportCurrentEndDate = endDate;
+            reportCurrentLabFilter = labFilter;
+            reportCurrentPeriodCaption = periodCaption;
+            renderReportPatientPreview(rows, labFilter);
         }
 
-        function openReportsDueModal() {
-            generateReports();
-            renderReportsDuePatients();
-            const modal = document.getElementById('reports-due-modal');
-            if (modal) {
-                modal.classList.remove('hidden');
-            }
-        }
-
-        function closeReportsDueModal() {
-            const modal = document.getElementById('reports-due-modal');
-            if (modal) modal.classList.add('hidden');
-        }
-
-        function renderReportsDuePatients() {
-            const list = document.getElementById('reports-due-list');
-            const summary = document.getElementById('reports-due-summary');
-            if (!list) return;
-            const records = (reportCurrentRows || []).filter(record =>
-                record && record.status !== 'Deleted' && Number(record.due || 0) > 0
-            ).sort((a,b) => Number(b.due || 0) - Number(a.due || 0));
-            const totalDue = records.reduce((sum, record) => sum + (Number(record.due) || 0), 0);
-            const money = value => `₹${(Number(value) || 0).toLocaleString('en-IN', {maximumFractionDigits:2})}`;
-            if (summary) summary.textContent = `${records.length} patient${records.length === 1 ? '' : 's'} · Total outstanding: ${money(totalDue)}`;
-            if (!records.length) {
-                list.innerHTML = '<div class="card text-center text-muted" style="margin-top:12px;">No outstanding dues. All patient balances are clear.</div>';
+        function renderReportPatientPreview(rows, labFilter) {
+            const host = document.getElementById('report-patient-preview');
+            const caption = document.getElementById('report-preview-caption');
+            if (!host) return;
+            const selectedLab = labFilter
+                ? ((appData.labs || []).find(lab => String(lab.id) === String(labFilter))?.name || 'Selected Laboratory')
+                : 'All Laboratories';
+            if (caption) caption.textContent = `${rows.length} patient${rows.length === 1 ? '' : 's'} · ${reportCurrentPeriodCaption || ''} · ${selectedLab}`;
+            if (!rows.length) {
+                host.innerHTML = '<p class="text-sm text-muted" style="padding:12px;margin:0;">No patient records found for the selected date period and laboratory.</p>';
                 return;
             }
-            list.innerHTML = records.map(record => {
-                const labName = (appData.labs || []).find(l => String(l.id) === String(record.labId))?.name || record.labName || 'Unknown Lab';
-                const patientInfo = `${record.age !== undefined && record.age !== null && record.age !== '' ? reportEscapeHtml(record.age) + 'Y' : 'Age N/A'} / ${reportEscapeHtml(record.gender || 'Gender N/A')}`;
-                const labLine = reportCurrentLabFilter ? '' : `<div class="reports-due-meta">Laboratory: <strong>${reportEscapeHtml(labName)}</strong></div>`;
-                return `<article class="reports-due-row">
-                    <div class="flex justify-between items-center" style="gap:10px;flex-wrap:wrap;">
-                        <div class="due-patient-name">${reportEscapeHtml(record.name || 'Unnamed Patient')} <span style="font-weight:500;color:var(--muted);font-size:12px;">(${patientInfo})</span></div>
-                        <strong style="color:var(--dark);">${money(record.subtotal)} Test</strong>
-                    </div>
-                    ${labLine}
-                </article>`;
-            }).join('');
+            const showLab = !labFilter;
+            const formatTestAmount = value => `₹${(Number(value) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+            const labNameFor = record => (appData.labs || []).find(lab => String(lab.id) === String(record.labId))?.name || record.labName || '—';
+            const head = `<thead><tr><th style="text-align:left;">Patient Name</th><th>Age</th><th>Gender</th>${showLab ? '<th>Laboratory</th>' : ''}<th style="text-align:right;">Test Amount</th></tr></thead>`;
+            const body = rows.map(record => `<tr>
+                <td style="font-weight:650;">${reportEscapeHtml(record.name || 'Unnamed Patient')}</td>
+                <td style="text-align:center;">${reportEscapeHtml(record.age || '—')}</td>
+                <td style="text-align:center;">${reportEscapeHtml(record.gender || '—')}</td>
+                ${showLab ? `<td>${reportEscapeHtml(labNameFor(record))}</td>` : ''}
+                <td style="text-align:right;font-weight:650;white-space:nowrap;">${formatTestAmount(record.subtotal)}</td>
+            </tr>`).join('');
+            host.innerHTML = `<table>${head}<tbody>${body}</tbody></table>`;
         }
 
-        function openReportExportModal() {
-            generateReports();
-            const caption = document.getElementById('reports-export-caption');
-            if (caption) caption.textContent = `${reportCurrentPeriodCaption || 'Selected period'} · ${reportCurrentLabFilter ? ((appData.labs || []).find(l => String(l.id) === reportCurrentLabFilter)?.name || 'Selected laboratory') : 'All laboratories'} · ${(reportCurrentRows || []).length} patient records`;
-            document.getElementById('reports-export-modal')?.classList.remove('hidden');
+        function reportDateDisplay(dateKey) {
+            if (!dateKey) return '—';
+            const parts = String(dateKey).split('-').map(Number);
+            if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return String(dateKey);
+            return `${String(parts[2]).padStart(2,'0')}/${String(parts[1]).padStart(2,'0')}/${parts[0]}`;
         }
-        function closeReportExportModal() { document.getElementById('reports-export-modal')?.classList.add('hidden'); }
+
+        function reportLabName(record) {
+            return (appData.labs || []).find(lab => String(lab.id) === String(record.labId))?.name || record.labName || '—';
+        }
+
         function getReportExportRows() {
-            generateReports();
-            const labName = r => (appData.labs || []).find(l => String(l.id) === String(r.labId))?.name || r.labName || 'Unknown Lab';
-            return (reportCurrentRows || []).map(r => ({
-                'Collection ID': r.id || r.collectionId || '', 'Date & Time': String(r.datetime || '').replace('T',' '),
-                'Patient Name': r.name || '', 'Age': r.age ?? '', 'Gender': r.gender || '', 'Phone': r.phone || '',
-                'Address': r.address || '', 'Laboratory': labName(r), 'Referring Doctor': r.doctor || '',
-                'Tests': (r.tests || []).map(t => `${t.name || t.abbr || 'Test'} (₹${Number(t.price || 0)})`).join('; '),
-                'Test Amount': Number(r.subtotal || 0), 'Collection Charge': Number(r.collCharge || 0), 'Discount': Number(r.discount || 0),
-                'Grand Total': Number(r.total || 0), 'Amount Received': Number(r.received || 0), 'Outstanding Due': Number(r.due || 0),
-                'Payment Status': r.payStatus || '', 'Payment Method': r.payMethod || '', 'Notes': r.notes || ''
+            return (reportCurrentRows || []).map(record => ({
+                collectionId: record.id || record.collectionId || '—',
+                date: reportLocalDateKey(record.datetime),
+                name: record.name || 'Unnamed Patient',
+                age: record.age || '—',
+                gender: record.gender || '—',
+                laboratory: reportLabName(record),
+                testAmount: Number(record.subtotal || 0)
             }));
         }
+
         function reportExportFileBase() {
-            const mode = document.getElementById('report-period-mode')?.value || 'report';
-            const period = mode === 'month' ? (document.getElementById('report-month-select')?.value || 'month') : mode === 'day' ? (document.getElementById('report-day-select')?.value || 'day') : mode === 'year' ? (document.getElementById('report-year-select')?.value || 'year') : `${document.getElementById('report-start-date')?.value || 'from'}_to_${document.getElementById('report-end-date')?.value || 'to'}`;
-            return `My_Lab_Collection_Report_${period}`;
+            const start = reportCurrentStartDate || 'Report';
+            const end = reportCurrentEndDate || start;
+            const lab = reportCurrentLabFilter ? (reportLabName({labId:reportCurrentLabFilter}) || 'Selected-Lab').replace(/[^a-z0-9_-]+/gi,'-') : 'All-Laboratories';
+            return `My-Lab-Collection-${start}-to-${end}-${lab}`;
         }
+
+        function loadReportScript(src) {
+            return new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                script.src = src; script.async = true;
+                script.onload = resolve;
+                script.onerror = () => reject(new Error('Could not load report export library. Check your internet connection and try again.'));
+                document.head.appendChild(script);
+            });
+        }
+
         async function exportFilteredReportExcel() {
             const rows = getReportExportRows();
-            if (!rows.length) { alert('No patient records found for the selected report filters.'); return; }
+            if (!rows.length) { alert('There are no patient records to export for the selected filters.'); return; }
             try {
-                if (!window.XLSX) await new Promise((resolve,reject) => { const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload=resolve; sc.onerror=()=>reject(new Error('Excel library unavailable')); document.head.appendChild(sc); });
-                const sheet=XLSX.utils.json_to_sheet(rows); sheet['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.min(36,Math.max(14,k.length+3))}));
-                const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,sheet,'Patient Report'); XLSX.writeFile(wb,`${reportExportFileBase()}.xlsx`); closeReportExportModal();
-            } catch(e) { console.error('Excel report export failed',e); alert('Excel export could not be completed. Check your internet connection and try again.'); }
+                if (!window.XLSX) await loadReportScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');
+                const showLab = !reportCurrentLabFilter;
+                const data = rows.map(row => {
+                    const item = {
+                        'Collection ID': row.collectionId,
+                        'Date': reportDateDisplay(row.date),
+                        'Patient Name': row.name,
+                        'Age': row.age,
+                        'Gender': row.gender
+                    };
+                    if (showLab) item['Laboratory'] = row.laboratory;
+                    item['Test Amount'] = row.testAmount;
+                    return item;
+                });
+                const sheet = window.XLSX.utils.json_to_sheet(data);
+                const book = window.XLSX.utils.book_new();
+                window.XLSX.utils.book_append_sheet(book, sheet, 'Patient Collection');
+                window.XLSX.writeFile(book, `${reportExportFileBase()}.xlsx`);
+            } catch (error) {
+                console.error('Excel report export failed', error);
+                alert(error.message || 'Could not export the Excel report.');
+            }
         }
+
         async function exportFilteredReportPDF() {
-            const rows=getReportExportRows(); if(!rows.length){alert('No patient records found for the selected report filters.');return;}
+            const rows = getReportExportRows();
+            if (!rows.length) { alert('There are no patient records to export for the selected filters.'); return; }
             try {
-                await loadReceiptPdfLibraries(); const JsPDF=(window.jspdf&&window.jspdf.jsPDF)||window.jsPDF; if(!JsPDF)throw new Error('PDF generator unavailable');
-                const pdf=new JsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true}); const margin=10, pageW=pdf.internal.pageSize.getWidth();
-                const headers=Object.keys(rows[0]); const widths=[15,17,20,7,9,14,16,15,14,32,12,12,10,12,12,12,12,13,20];
-                const drawHead=()=>{pdf.setFont('helvetica','bold');pdf.setFontSize(16);pdf.text('My Lab Collection',margin,12);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.text(`Patient Collection Report | ${reportCurrentPeriodCaption}`,margin,18);pdf.text(`${reportCurrentLabFilter?((appData.labs||[]).find(l=>String(l.id)===reportCurrentLabFilter)?.name||'Selected Laboratory'):'All Laboratories'} | Records: ${rows.length}`,margin,23);pdf.setFont('helvetica','bold');pdf.setFontSize(5.5);let xx=margin;headers.forEach((h,i)=>{pdf.text(h,xx+1,30,{maxWidth:widths[i]-2});xx+=widths[i];});pdf.setDrawColor(150);pdf.line(margin,32,pageW-margin,32);};
-                let y=37;drawHead();pdf.setFont('helvetica','normal');pdf.setFontSize(5.2);
-                rows.forEach(r=>{const cells=headers.map(h=>String(r[h]??'').replace(/\s+/g,' '));const wrapped=cells.map((v,i)=>pdf.splitTextToSize(v,widths[i]-2));const lines=Math.max(1,...wrapped.map(a=>a.length));const h=Math.max(6,Math.min(18,lines*2.5+1));if(y+h>195){pdf.addPage();y=37;drawHead();pdf.setFont('helvetica','normal');pdf.setFontSize(5.2);}let xx=margin;wrapped.forEach((a,i)=>{pdf.text(a.slice(0,6),xx+1,y+3,{lineHeightFactor:1});xx+=widths[i];});pdf.setDrawColor(225);pdf.line(margin,y+h,pageW-margin,y+h);y+=h;});
-                const pages=pdf.getNumberOfPages();for(let i=1;i<=pages;i++){pdf.setPage(i);pdf.setFontSize(7);pdf.text(`Page ${i} of ${pages}`,pageW-margin,203,{align:'right'});}pdf.save(`${reportExportFileBase()}.pdf`);closeReportExportModal();
-            } catch(e){console.error('PDF report export failed',e);alert('PDF export could not be completed. Please try again.');}
+                await loadReceiptPdfLibraries();
+                const JsPDF = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+                if (!JsPDF) throw new Error('PDF generator is unavailable.');
+                const pdf = new JsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
+                const pageW = pdf.internal.pageSize.getWidth();
+                const pageH = pdf.internal.pageSize.getHeight();
+                const margin = 10;
+                const showLab = !reportCurrentLabFilter;
+                const columns = showLab
+                    ? [
+                        {title:'COLLECTION ID', key:'collectionId', width:34},
+                        {title:'DATE', key:'date', width:25},
+                        {title:'PATIENT NAME', key:'name', width:78},
+                        {title:'AGE', key:'age', width:17},
+                        {title:'GENDER', key:'gender', width:25},
+                        {title:'LABORATORY', key:'laboratory', width:55},
+                        {title:'TEST AMOUNT', key:'testAmount', width:33}
+                    ]
+                    : [
+                        {title:'COLLECTION ID', key:'collectionId', width:38},
+                        {title:'DATE', key:'date', width:28},
+                        {title:'PATIENT NAME', key:'name', width:105},
+                        {title:'AGE', key:'age', width:22},
+                        {title:'GENDER', key:'gender', width:32},
+                        {title:'TEST AMOUNT', key:'testAmount', width:42}
+                    ];
+                const tableW = columns.reduce((sum,col) => sum + col.width, 0);
+                const x0 = Math.max(margin, (pageW - tableW) / 2);
+                const rowsPerPage = 14;
+                const totalPages = Math.ceil(rows.length / rowsPerPage);
+                let brandImage = null;
+                const brand = document.querySelector('#receipt-print-area .receipt-brand');
+                if (brand && window.html2canvas) {
+                    const clone = brand.cloneNode(true);
+                    clone.style.cssText += ';position:fixed;left:-10000px;top:0;width:1100px;height:auto;box-sizing:border-box;';
+                    clone.querySelectorAll('*').forEach(el => { el.style.boxSizing='border-box'; });
+                    document.body.appendChild(clone);
+                    try {
+                        const logo = clone.querySelector('img');
+                        if (logo && !logo.complete) await new Promise(resolve => { logo.onload=resolve; logo.onerror=resolve; });
+                        const canvas = await window.html2canvas(clone,{scale:1.5,backgroundColor:'#ffffff',useCORS:true,logging:false});
+                        brandImage = canvas.toDataURL('image/jpeg',0.94);
+                    } finally { clone.remove(); }
+                }
+                const labTitle = reportCurrentLabFilter ? reportLabName({labId:reportCurrentLabFilter}) : 'All Laboratories';
+                const rangeTitle = `${reportDateDisplay(reportCurrentStartDate)} to ${reportDateDisplay(reportCurrentEndDate)}`;
+                const drawPageHeader = pageIndex => {
+                    if (brandImage) {
+                        pdf.addImage(brandImage,'JPEG',margin,7,pageW-margin*2,39,undefined,'FAST');
+                    } else {
+                        pdf.setFillColor(234,243,255); pdf.rect(margin,7,pageW-margin*2,39,'F');
+                        pdf.setTextColor(37,99,235); pdf.setFont('helvetica','bold'); pdf.setFontSize(9);
+                        pdf.text('MY LAB COLLECTION',pageW/2,17,{align:'center'});
+                        pdf.setTextColor(18,59,115); pdf.setFontSize(21); pdf.text('Home Sample Collection',pageW/2,28,{align:'center'});
+                        pdf.setTextColor(51,65,85); pdf.setFontSize(8); pdf.text('We collect your blood sample from the comfort of your home.',pageW/2,35,{align:'center'});
+                    }
+                    pdf.setTextColor(15,23,42); pdf.setFont('helvetica','bold'); pdf.setFontSize(11);
+                    pdf.text('PATIENT COLLECTION REPORT',margin,54);
+                    pdf.setFont('helvetica','normal'); pdf.setFontSize(8); pdf.setTextColor(71,85,105);
+                    pdf.text(`Date: ${rangeTitle}`,margin,60);
+                    pdf.text(`Laboratory: ${labTitle}`,pageW-margin,60,{align:'right'});
+                    pdf.setDrawColor(203,213,225); pdf.line(margin,64,pageW-margin,64);
+                    pdf.setFontSize(8); pdf.setTextColor(100,116,139);
+                    pdf.text(`Page ${pageIndex+1} of ${totalPages}`,pageW-margin,pageH-5,{align:'right'});
+                };
+                for (let pageIndex=0; pageIndex<totalPages; pageIndex++) {
+                    if (pageIndex>0) pdf.addPage();
+                    drawPageHeader(pageIndex);
+                    let y=69;
+                    pdf.setFillColor(239,246,255); pdf.setDrawColor(203,213,225);
+                    let x=x0;
+                    columns.forEach(col => {
+                        pdf.rect(x,y,col.width,8,'FD');
+                        pdf.setFont('helvetica','bold'); pdf.setFontSize(7); pdf.setTextColor(30,64,115);
+                        pdf.text(col.title,x+2,y+5.2);
+                        x+=col.width;
+                    });
+                    y+=8;
+                    const pageRows=rows.slice(pageIndex*rowsPerPage,(pageIndex+1)*rowsPerPage);
+                    pageRows.forEach((row,rowIndex) => {
+                        x=x0;
+                        const values={...row,date:reportDateDisplay(row.date),testAmount:`Rs. ${Number(row.testAmount||0).toLocaleString('en-IN',{maximumFractionDigits:2})}`};
+                        columns.forEach(col => {
+                            pdf.setDrawColor(226,232,240); pdf.setFillColor(rowIndex%2===0?255:248,rowIndex%2===0?255:250,rowIndex%2===0?255:252);
+                            pdf.rect(x,y,col.width,8,'FD');
+                            pdf.setFont('helvetica','normal'); pdf.setFontSize(7); pdf.setTextColor(30,41,59);
+                            const raw=String(values[col.key] ?? '—');
+                            const maxChars=Math.max(5,Math.floor(col.width*1.55));
+                            const shown=raw.length>maxChars?raw.slice(0,maxChars-1)+'…':raw;
+                            pdf.text(shown,x+2,y+5.2);
+                            x+=col.width;
+                        });
+                        y+=8;
+                    });
+                }
+                pdf.save(`${reportExportFileBase()}.pdf`);
+            } catch (error) {
+                console.error('PDF report export failed',error);
+                alert(error.message || 'Could not export the PDF report.');
+            }
         }
 
         function exportCSVRecords() {
