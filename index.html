@@ -13,7 +13,7 @@
         :root {
             --primary: #0284c7;
             --primary-dark: #0369a1;
-            --primary-light: #e0f2fe;
+            --primary-light: #e8f5f5;
             --accent: #0ea5e9;
             --success: #10b981;
             --warning: #f59e0b;
@@ -134,6 +134,17 @@
             .settings-test-lab-tabs { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)); }
             .settings-test-lab-tabs .settings-test-lab-tab { width:100%; padding:10px 6px; font-size:12px; }
         }
+
+        .mlc-action-toast { position:fixed;right:20px;top:20px;z-index:3000;display:flex;align-items:center;gap:10px;max-width:min(390px,calc(100vw - 28px));padding:12px 13px;border:1px solid #a7e8c5;border-radius:13px;background:#effcf5;color:#14532d;box-shadow:0 12px 32px rgba(15,23,42,.16);font-size:13px;font-weight:650;animation:mlcToastIn .22s ease-out; }
+        .mlc-action-toast.hidden { display:none; }
+        .mlc-action-toast-icon { width:23px;height:23px;display:grid;place-items:center;flex:none;border-radius:50%;background:#c9f2da;color:#087443;font-weight:900; }
+        .mlc-action-toast button { margin-left:5px;border:0;background:transparent;color:#166534;cursor:pointer;font-size:17px;line-height:1;padding:2px 4px; }
+        @keyframes mlcToastIn { from { opacity:0;transform:translate(12px,-7px); } to { opacity:1;transform:translate(0,0); } }
+        @keyframes mlcToastOut { to { opacity:0;transform:translate(10px,-5px); } }
+        .mlc-action-toast.leaving { animation:mlcToastOut .2s ease-in forwards; }
+        body.dark-mode .mlc-action-toast { background:#123326;border-color:#246747;color:#d1fae5; }
+        body.dark-mode .mlc-action-toast-icon { background:#18583c;color:#bbf7d0; }
+        body.dark-mode .mlc-action-toast button { color:#d1fae5; }
 
         /* Repeat-patient suggestions: additive Patient Entry enhancement only. */
         .repeat-patient-suggestions {
@@ -1101,7 +1112,7 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                                 <td>Total Diagnostic Tests</td>
                                 <td id="rep-test-count" class="font-bold text-right">0</td>
                             </tr>
-                            <tr onclick="openReportsOutstandingDueModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openReportsOutstandingDueModal();}" tabindex="0" role="button" aria-label="View patient-wise outstanding dues" style="cursor:pointer;">
+                            <tr onclick="openReportsDueModal()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openReportsDueModal();}" tabindex="0" role="button" aria-label="View patients with outstanding dues" style="cursor:pointer;">
                                 <td><span style="color:var(--primary);font-weight:650;">Total Outstanding Dues ↓</span></td>
                                 <td id="rep-due-amount" class="font-bold text-right" style="color: var(--danger);">₹0</td>
                             </tr>
@@ -1126,6 +1137,17 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                 </div>
             </section>
 
+            <!-- Outstanding dues detail popup; existing patient preview remains unchanged. -->
+            <div id="reports-due-modal" class="modal hidden" style="z-index:1250;" onclick="if(event.target===this)closeReportsDueModal()">
+                <div class="modal-content" style="max-width:650px;max-height:82vh;overflow:auto;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;">
+                        <div><h3 style="font-size:17px;margin:0;">Outstanding Due Details</h3><p class="text-sm text-muted" style="margin:4px 0 0;">Patients with pending balances in the selected report period.</p></div>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="closeReportsDueModal()" aria-label="Close outstanding due details">✕</button>
+                    </div>
+                    <div id="reports-due-list"></div>
+                </div>
+            </div>
+
             <!-- Report export format chooser: shown only after tapping Export. -->
             <div id="report-export-options-modal" class="modal hidden" style="z-index:1200;">
                 <div class="modal-content" style="max-width:360px;padding:20px;">
@@ -1138,18 +1160,6 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                         <button type="button" class="btn btn-primary" onclick="closeReportExportOptions();exportFilteredReportPDF();">PDF</button>
                         <button type="button" class="btn btn-outline" onclick="closeReportExportOptions();exportFilteredReportExcel();">Excel Sheet</button>
                     </div>
-                </div>
-            </div>
-
-            <!-- Patient-wise outstanding dues popup; uses existing collection records only. -->
-            <div id="reports-outstanding-due-modal" class="modal hidden" style="z-index:1250;" aria-hidden="true">
-                <div class="modal-content" style="max-width:560px;padding:18px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
-                        <h3 style="font-size:17px;margin:0;">Outstanding Dues</h3>
-                        <button type="button" class="btn btn-outline btn-sm" onclick="closeReportsOutstandingDueModal()" aria-label="Close outstanding dues">×</button>
-                    </div>
-                    <div id="reports-due-total" class="reports-due-total"><span>Total Outstanding</span><strong>₹0</strong></div>
-                    <div id="reports-due-list"><p class="text-sm text-muted" style="padding:12px 2px;margin:0;">No outstanding dues found.</p></div>
                 </div>
             </div>
 
@@ -1328,6 +1338,10 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
     </div>
 
     <!-- Notification UI: separate from patient/payment data -->
+    <div id="mlc-action-toast" class="mlc-action-toast hidden" role="status" aria-live="polite">
+        <span class="mlc-action-toast-icon">✓</span><span id="mlc-action-toast-message">Changes saved successfully.</span>
+        <button type="button" onclick="hideActionToast()" aria-label="Dismiss notification">✕</button>
+    </div>
     <div id="mlc-notification-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="mlc-notification-title">
       <div class="modal-content" style="max-width:620px;max-height:85vh;overflow:auto;text-align:left;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
@@ -1667,6 +1681,10 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                 } else if (!currentFirebaseUser || !cloudDataReady) {
                     setSyncStatus('Saved on this device', 'Sign in to sync data to Firebase cloud storage');
                 }
+                const shell = document.getElementById('app-shell');
+                if (shell && !shell.classList.contains('hidden') && !options.silentToast) {
+                    showActionToast('Changes saved successfully.');
+                }
                 return true;
             } catch (err) {
                 console.error('Could not save app data', err);
@@ -1931,15 +1949,12 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             const receiptModal = document.getElementById('receipt-modal');
             const successModal = document.getElementById('save-success-modal');
             const reportsDueModal = document.getElementById('reports-due-modal');
-            const outstandingDueModal = document.getElementById('reports-outstanding-due-modal');
-            if (outstandingDueModal && !outstandingDueModal.classList.contains('hidden')) {
-                closeReportsOutstandingDueModal(true);
-            } else if (notificationModal && !notificationModal.classList.contains('hidden')) {
+            if (notificationModal && !notificationModal.classList.contains('hidden')) {
                 notificationModal.classList.add('hidden');
                 // The requested first Back from the bell panel always lands on the app Dashboard.
                 switchView('dashboard', true);
             } else if (reportsDueModal && !reportsDueModal.classList.contains('hidden')) {
-                reportsDueModal.classList.add('hidden');
+                closeReportsDueModal(true);
             } else if (shareModal && !shareModal.classList.contains('hidden')) {
                 shareModal.classList.add('hidden');
             } else if (receiptModal && !receiptModal.classList.contains('hidden')) {
@@ -2364,8 +2379,8 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                 return;
             }
             if (addedDoctorToMasterList) renderSettingsViews();
-            showSuccessToast(recordId ? 'Patient record updated successfully.' : 'Patient details saved successfully.');
             lastSavedCollectionId = record.id;
+            showActionToast(recordId ? `${record.name} — record updated successfully.` : `${record.name} — patient details saved successfully.`);
             if (!document.getElementById('view-reports')?.classList.contains('hidden')) generateReports();
             if (!document.getElementById('reports-due-modal')?.classList.contains('hidden')) renderReportsDuePatients();
             if (!recordId && typeof MLCNotifications !== 'undefined') MLCNotifications.patientSavedAfterCloudSync(record);
@@ -2951,6 +2966,47 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             generateReports();
         }
 
+        let mlcActionToastTimer = null;
+        function showActionToast(message) {
+            const toast = document.getElementById('mlc-action-toast');
+            const label = document.getElementById('mlc-action-toast-message');
+            if (!toast || !label) return;
+            label.textContent = message || 'Changes saved successfully.';
+            toast.classList.remove('hidden', 'leaving');
+            clearTimeout(mlcActionToastTimer);
+            mlcActionToastTimer = setTimeout(hideActionToast, 2000);
+        }
+        function hideActionToast() {
+            const toast = document.getElementById('mlc-action-toast');
+            if (!toast || toast.classList.contains('hidden')) return;
+            clearTimeout(mlcActionToastTimer);
+            toast.classList.add('leaving');
+            setTimeout(() => { toast.classList.add('hidden'); toast.classList.remove('leaving'); }, 210);
+        }
+        function openReportsDueModal() {
+            const modal = document.getElementById('reports-due-modal');
+            const list = document.getElementById('reports-due-list');
+            if (!modal || !list) return;
+            const rows = (Array.isArray(reportCurrentRows) ? reportCurrentRows : [])
+                .filter(r => r && r.status !== 'Deleted' && Number(r.due || 0) > 0)
+                .sort((a,b) => Number(b.due || 0) - Number(a.due || 0));
+            const totalDue = rows.reduce((sum,r) => sum + Math.max(0, Number(r.due || 0)), 0);
+            const fmt = value => '₹' + (Number(value) || 0).toLocaleString('en-IN', {maximumFractionDigits:2});
+            list.innerHTML = `<div style="padding:11px 12px;border-radius:11px;background:var(--primary-light);display:flex;justify-content:space-between;gap:10px;align-items:center;"><span style="font-size:13px;font-weight:650;">Total pending amount</span><strong style="color:var(--danger);font-size:16px;">${fmt(totalDue)}</strong></div>` +
+                (rows.length ? rows.map(r => `<article class="reports-due-row"><div class="due-patient-name">${escapeHtml(String(r.name || 'Patient'))}</div><div class="reports-due-meta">Collection ID: ${escapeHtml(String(r.id || '—'))} · ${escapeHtml(String(r.datetime || '').replace('T',' ').slice(0,16) || 'Date unavailable')}</div><div class="reports-due-meta">Bill: <strong>${fmt(r.total)}</strong> · Received: <strong>${fmt(r.received)}</strong> · Due: <strong style="color:var(--danger);">${fmt(r.due)}</strong></div></article>`).join('') : '<p class="text-sm text-muted" style="padding:16px 4px;text-align:center;">No outstanding dues for the selected report filters.</p>');
+            modal.classList.remove('hidden');
+            pushAppHistory({modal:'reports-due'});
+        }
+        function closeReportsDueModal(fromBack = false) {
+            const modal = document.getElementById('reports-due-modal');
+            if (!modal || modal.classList.contains('hidden')) return;
+            if (!fromBack && history.state && history.state.modal === 'reports-due') {
+                history.back();
+                return;
+            }
+            modal.classList.add('hidden');
+        }
+
         function generateReports() {
             const now = new Date();
             const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -3063,76 +3119,6 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             reportCurrentLabFilter = labFilter;
             reportCurrentPeriodCaption = periodCaption;
             renderReportPatientPreview(rows, labFilter);
-        }
-
-        function formatOutstandingDueAmount(value) {
-            return '₹' + (Number(value) || 0).toLocaleString('en-IN', {maximumFractionDigits:2});
-        }
-        function renderReportsDuePatients() {
-            const host = document.getElementById('reports-due-list');
-            const totalHost = document.getElementById('reports-due-total');
-            if (!host || !totalHost) return;
-            const dueRecords = (appData.collections || []).filter(record => {
-                if (!record || record.status === 'Deleted') return false;
-                const due = Number(record.due);
-                return Number.isFinite(due) && due > 0;
-            }).map(record => ({record, due:Number(record.due)}))
-              .sort((a,b) => b.due - a.due);
-            const total = dueRecords.reduce((sum,item) => sum + item.due, 0);
-            totalHost.innerHTML = `<span>Total Outstanding</span><strong>${formatOutstandingDueAmount(total)}</strong>`;
-            if (!dueRecords.length) {
-                host.innerHTML = '<p class="text-sm text-muted" style="padding:12px 2px;margin:0;">No outstanding dues found.</p>';
-                return;
-            }
-            host.innerHTML = dueRecords.map(({record,due}) => {
-                const name = String(record.name || 'Unknown Patient').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-                const id = String(record.id || '—').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-                const phone = String(record.phone || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-                return `<div class="reports-due-patient"><div style="min-width:0;"><div class="reports-due-patient-name">${name}</div><div class="reports-due-patient-meta">Collection ID: ${id}${phone ? `<br>Phone: ${phone}` : ''}</div></div><div class="reports-due-patient-amount">${formatOutstandingDueAmount(due)}</div></div>`;
-            }).join('');
-        }
-        function openReportsOutstandingDueModal() {
-            renderReportsDuePatients();
-            const modal = document.getElementById('reports-outstanding-due-modal');
-            if (!modal) return;
-            modal.classList.remove('hidden');
-            modal.setAttribute('aria-hidden','false');
-            pushAppHistory({modal:'reports-outstanding-due'});
-        }
-        function closeReportsOutstandingDueModal(fromPopState = false) {
-            const modal = document.getElementById('reports-outstanding-due-modal');
-            if (!modal || modal.classList.contains('hidden')) return;
-            modal.classList.add('hidden');
-            modal.setAttribute('aria-hidden','true');
-            if (!fromPopState && history.state?.modal === 'reports-outstanding-due') history.back();
-        }
-
-        document.addEventListener('keydown', event => {
-            if (event.key === 'Escape') closeReportsOutstandingDueModal();
-        });
-        document.getElementById('reports-outstanding-due-modal')?.addEventListener('click', event => {
-            if (event.target.id === 'reports-outstanding-due-modal') closeReportsOutstandingDueModal();
-        });
-
-        let mlcToastTimer = null;
-        function showSuccessToast(message) {
-            let toast = document.getElementById('mlc-success-toast');
-            if (!toast) {
-                toast = document.createElement('div');
-                toast.id = 'mlc-success-toast';
-                toast.setAttribute('role','status');
-                toast.setAttribute('aria-live','polite');
-                document.body.appendChild(toast);
-            }
-            toast.innerHTML = `<span class="mlc-toast-check" aria-hidden="true">✓</span><span class="mlc-toast-message"></span><button type="button" aria-label="Dismiss notification">×</button>`;
-            toast.querySelector('.mlc-toast-message').textContent = String(message || 'Changes saved successfully.');
-            toast.querySelector('button').addEventListener('click', () => {
-                clearTimeout(mlcToastTimer);
-                toast.classList.remove('is-visible');
-            }, {once:true});
-            clearTimeout(mlcToastTimer);
-            requestAnimationFrame(() => toast.classList.add('is-visible'));
-            mlcToastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2000);
         }
 
         function openReportExportOptions() {
@@ -3422,7 +3408,6 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                     if (appData.settings && stableCloudJson(saved.settings || {}) !== stableCloudJson(appData.settings)) throw new Error('Settings differ from the saved cloud data after normalization.');
                     setSyncStatus('All changes synced', 'Changes were written to and verified against Firebase Firestore.');
                     alert(successMessage + '\nSaved and verified in Firebase.');
-                    showSuccessToast(successMessage || 'Settings saved successfully.');
                     return true;
                 } catch (err) {
                     console.error('Settings cloud sync/verification failed', err);
@@ -3432,7 +3417,6 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                 }
             }
             alert(successMessage + '\nSaved on this device only. Sign in and verify Firebase connection to sync across devices.');
-            showSuccessToast(successMessage || 'Settings saved successfully.');
             return true;
         }
 
@@ -3540,7 +3524,6 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             if (saved === true) {
                 originalGoogleSheetsEndpoint = url;
                 alert('Google Sheets backup link saved and synced to Firebase.');
-                showSuccessToast('Google Sheets integration settings updated successfully.');
             } else {
                 alert('The link was saved on this device, but Firebase sync could not be confirmed. Check your connection before relying on it.');
             }
@@ -3801,7 +3784,6 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
                 testCatalogueDirty = false;
                 renderSettingsViews(); renderTestCheckboxes(); calculateBillingTotals();
                 alert('Test catalogue changes saved successfully.');
-                showSuccessToast('Test catalogue updated successfully.');
             } catch (err) {
                 console.error('Test catalogue save failed', err);
                 try { appData.tests = JSON.parse(snapshot); } catch (_) {}
