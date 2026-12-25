@@ -13,16 +13,16 @@
         :root {
             --primary: #0284c7;
             --primary-dark: #0369a1;
-            --primary-light: #e8f5f5;
-            --accent: #0ea5e9;
+            --primary-light: #e4f4f1;
+            --accent: #0f9f9a;
             --success: #10b981;
             --warning: #f59e0b;
             --danger: #ef4444;
             --dark: #0f172a;
             --muted: #64748b;
-            --bg-main: #f8fafc;
+            --bg-main: #f3f9f8;
             --bg-card: #ffffff;
-            --border: #e2e8f0;
+            --border: #dce9e7;
             --radius-sm: 8px;
             --radius-md: 12px;
             --radius-lg: 16px;
@@ -41,7 +41,7 @@
         }
 
         body {
-            background-color: var(--bg-main);
+            background: linear-gradient(135deg, #f4f9ff 0%, #f2faf7 100%);
             color: var(--dark);
             font-size: 14px;
             line-height: 1.5;
@@ -146,6 +146,20 @@
         body.dark-mode .mlc-action-toast-icon { background:#18583c;color:#bbf7d0; }
         body.dark-mode .mlc-action-toast button { color:#d1fae5; }
 
+
+        #reports-due-modal .modal-content {
+            border: 1px solid #d7e9e4;
+            box-shadow: 0 22px 60px rgba(15, 55, 70, .22);
+        }
+        #reports-due-modal .reports-due-row {
+            border-color: #dcebe7;
+            background: linear-gradient(120deg, #ffffff 0%, #fbfefd 100%);
+        }
+        body.dark-mode #reports-due-modal .reports-due-row {
+            background: var(--bg-card);
+            border-color: var(--border);
+        }
+
         /* Repeat-patient suggestions: additive Patient Entry enhancement only. */
         .repeat-patient-suggestions {
             position:relative; z-index:30; margin-top:7px; max-height:240px; overflow-y:auto;
@@ -201,7 +215,7 @@
 
         /* Cards */
         .card {
-            background-color: var(--bg-card);
+            background: linear-gradient(145deg, #ffffff 0%, #fbfefd 100%);
             border-radius: var(--radius-md);
             border: 1px solid var(--border);
             padding: 16px;
@@ -237,7 +251,7 @@
             min-height: 100vh;
         }
         header {
-            background-color: white;
+            background: linear-gradient(100deg, #ffffff 0%, #f5fbff 58%, #f1faf6 100%);
             border-bottom: 1px solid var(--border);
             padding: 12px 16px;
             display: flex;
@@ -2983,19 +2997,55 @@ body.dark-mode .mlc-login-field > svg,body.dark-mode .mlc-login-field .login-sho
             toast.classList.add('leaving');
             setTimeout(() => { toast.classList.add('hidden'); toast.classList.remove('leaving'); }, 210);
         }
+        function getReportOutstandingDue(record) {
+            if (!record || record.status === 'Deleted') return 0;
+            const storedDue = Number(record.due);
+            const calculatedDue = Number(record.total || 0) - Number(record.received || 0);
+            return Math.max(0, Number.isFinite(storedDue) && record.due !== undefined && record.due !== null
+                ? storedDue
+                : calculatedDue);
+        }
+
+        function renderReportsDuePatients() {
+            const list = document.getElementById('reports-due-list');
+            if (!list) return;
+            const rows = (Array.isArray(reportCurrentRows) ? reportCurrentRows : [])
+                .filter(r => getReportOutstandingDue(r) > 0)
+                .sort((a, b) => getReportOutstandingDue(b) - getReportOutstandingDue(a));
+            const totalDue = rows.reduce((sum, r) => sum + getReportOutstandingDue(r), 0);
+            const fmt = value => '₹' + (Number(value) || 0).toLocaleString('en-IN', {maximumFractionDigits: 2});
+            list.innerHTML = `<div style="padding:12px 13px;border-radius:12px;background:linear-gradient(110deg,#eaf3ff,#e8f8f0);border:1px solid #d7ebe5;display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;">
+                <span style="font-size:13px;font-weight:700;color:#24445a;">Total outstanding amount</span>
+                <strong style="color:#b42318;font-size:17px;">${fmt(totalDue)}</strong>
+            </div>` + (rows.length ? rows.map(r => {
+                const dueAmount = getReportOutstandingDue(r);
+                const safeName = reportEscapeHtml(String(r.name || 'Patient'));
+                const safeId = reportEscapeHtml(String(r.id || r.collectionId || '—'));
+                const dateText = String(r.datetime || r.createdAt || '').replace('T', ' ').slice(0, 16) || 'Date unavailable';
+                const safeDate = reportEscapeHtml(dateText);
+                const totalAmount = Number(r.total || 0);
+                const receivedAmount = Number(r.received || 0);
+                const labName = reportEscapeHtml((appData.labs || []).find(l => String(l.id) === String(r.labId))?.name || r.labName || '—');
+                return `<article class="reports-due-row">
+                    <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;">
+                        <div class="due-patient-name">${safeName}</div>
+                        <strong style="color:#b42318;font-size:15px;white-space:nowrap;">Due: ${fmt(dueAmount)}</strong>
+                    </div>
+                    <div class="reports-due-meta">Collection ID: ${safeId} · ${safeDate}</div>
+                    <div class="reports-due-meta">Laboratory: ${labName}</div>
+                    <div class="reports-due-meta">Total: <strong>${fmt(totalAmount)}</strong> · Received: <strong>${fmt(receivedAmount)}</strong></div>
+                </article>`;
+            }).join('') : '<p class="text-sm text-muted" style="padding:18px 6px;text-align:center;">No outstanding dues for the selected report filters.</p>');
+        }
+
         function openReportsDueModal() {
             const modal = document.getElementById('reports-due-modal');
-            const list = document.getElementById('reports-due-list');
-            if (!modal || !list) return;
-            const rows = (Array.isArray(reportCurrentRows) ? reportCurrentRows : [])
-                .filter(r => r && r.status !== 'Deleted' && Number(r.due || 0) > 0)
-                .sort((a,b) => Number(b.due || 0) - Number(a.due || 0));
-            const totalDue = rows.reduce((sum,r) => sum + Math.max(0, Number(r.due || 0)), 0);
-            const fmt = value => '₹' + (Number(value) || 0).toLocaleString('en-IN', {maximumFractionDigits:2});
-            list.innerHTML = `<div style="padding:11px 12px;border-radius:11px;background:var(--primary-light);display:flex;justify-content:space-between;gap:10px;align-items:center;"><span style="font-size:13px;font-weight:650;">Total pending amount</span><strong style="color:var(--danger);font-size:16px;">${fmt(totalDue)}</strong></div>` +
-                (rows.length ? rows.map(r => `<article class="reports-due-row"><div class="due-patient-name">${escapeHtml(String(r.name || 'Patient'))}</div><div class="reports-due-meta">Collection ID: ${escapeHtml(String(r.id || '—'))} · ${escapeHtml(String(r.datetime || '').replace('T',' ').slice(0,16) || 'Date unavailable')}</div><div class="reports-due-meta">Bill: <strong>${fmt(r.total)}</strong> · Received: <strong>${fmt(r.received)}</strong> · Due: <strong style="color:var(--danger);">${fmt(r.due)}</strong></div></article>`).join('') : '<p class="text-sm text-muted" style="padding:16px 4px;text-align:center;">No outstanding dues for the selected report filters.</p>');
-            modal.classList.remove('hidden');
-            pushAppHistory({modal:'reports-due'});
+            if (!modal) return;
+            renderReportsDuePatients();
+            if (modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden');
+                pushAppHistory({modal:'reports-due'});
+            }
         }
         function closeReportsDueModal(fromBack = false) {
             const modal = document.getElementById('reports-due-modal');
